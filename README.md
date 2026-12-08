@@ -6,10 +6,11 @@ Base de datos del sistema de soporte para el ERP/POS de "Sistemas Integrados S.A
 
 | Archivo | Para qué sirve |
 |---|---|
-| `01_esquema.js` | Crea las 12 colecciones con sus validaciones y los índices. Borra las anteriores si existen. |
+| `01_esquema.js` | Crea las 13 colecciones con sus validaciones y los índices. Borra las anteriores si existen. |
 | `02_datos_semilla.js` | Carga datos de prueba y deja los contadores en el último código usado. Se puede correr las veces que se quiera. |
-| `03_pruebas.js` | Intenta 29 inserciones y actualizaciones con errores para mostrar que MongoDB las rechaza. No deja datos nuevos. |
-| `04_reportes.js` | Los pipelines de agregación de los dashboards y el `explain("executionStats")` de las consultas que usan índices. |
+| `03_pruebas.js` | Intenta 31 inserciones y actualizaciones con errores para mostrar que MongoDB las rechaza. No deja datos nuevos. |
+| `04_reportes.js` | Los pipelines de agregación de los dashboards, las consultas del segundo parcial (`$group`, `$project`, `$sort`, `$match`, `$lookup`) y el `explain("executionStats")` de las consultas que usan índices. |
+| `05_recuperacion_clave.js` | Agrega la colección `recuperaciones_clave` a una base que ya tiene datos, sin borrar nada. En una base nueva no hace falta, porque `01_esquema.js` ya la crea. |
 | `GUIA_CRUD.md` | Comandos para crear, leer, actualizar y borrar en cada colección, listos para la sustentación. |
 | `atlas-credentials.env` | Usuario y contraseña de Atlas. No se sube al repositorio (está en `.gitignore`). |
 
@@ -57,6 +58,8 @@ load("04_reportes.js")
 
 `01_esquema.js` borra las colecciones y las crea de nuevo, así que cualquier dato insertado a mano se pierde. `03_pruebas.js` debe terminar con `Fallidas: 0`.
 
+Si la base ya estaba cargada desde antes de la recuperación de contraseña y no quiere perder los datos, corra solo `load("05_recuperacion_clave.js")`. Se puede correr varias veces.
+
 El backend (Spring Boot) y el frontend (React) del sistema están en repositorios aparte de la misma organización.
 
 ## Colecciones
@@ -75,8 +78,9 @@ El backend (Spring Boot) y el frontend (React) del sistema están en repositorio
 | `pagos` | `PAG-0001` | El pago mensual de cada paquete de un cliente: valor, método y si fue aprobado o rechazado |
 | `capacitaciones` | `CAP-001` | Capacitaciones masivas o personalizadas con su cronograma de sesiones |
 | `asistencias` | ObjectId automático | La inscripción de un usuario a una capacitación y si asistió |
+| `recuperaciones_clave` | ObjectId automático | Cada enlace de «¿Olvidó su contraseña?»: a qué usuario pertenece, el SHA-256 del token, cuándo vence y si ya se usó |
 
-Los `_id` son códigos legibles para que las relaciones se entiendan a simple vista. Un ticket guarda `cliente_id: "CLI-001"` y `agente_id: "USR-003"`, y con eso se sabe de quién es y quién lo atiende. Las sesiones y las asistencias son la excepción porque las genera el sistema y nadie las busca por código.
+Los `_id` son códigos legibles para que las relaciones se entiendan a simple vista. Un ticket guarda `cliente_id: "CLI-001"` y `agente_id: "USR-003"`, y con eso se sabe de quién es y quién lo atiende. Las sesiones, las asistencias y las recuperaciones de contraseña son la excepción porque las genera el sistema y nadie las busca por código.
 
 Los patrones de los códigos fijan un mínimo de dígitos, no un máximo: después de `CLI-999` sigue `CLI-1000`.
 
@@ -91,6 +95,8 @@ empleados  1 ── 1  usuarios  n ── 1  clientes ── 1 ── n  pagos
                         base_conocimiento
 
 capacitaciones  1 ── n  asistencias  n ── 1  usuarios
+
+usuarios  1 ── n  recuperaciones_clave
 ```
 
 ## Qué se embebe y qué se referencia
@@ -123,6 +129,7 @@ capacitaciones  1 ── n  asistencias  n ── 1  usuarios
 - Un pago rechazado debe decir el motivo. El periodo tiene formato `2026-10` con un mes válido.
 - Una capacitación personalizada debe tener cliente. Una virtual debe tener enlace y una presencial, lugar.
 - Solo califica una capacitación quien asistió (calificación de 1 a 5).
+- Un enlace de recuperación guarda el token como SHA-256 (64 caracteres hexadecimales), nunca en claro. Uno usado debe decir cuándo se usó.
 
 ## Índices
 
@@ -132,7 +139,9 @@ capacitaciones  1 ── n  asistencias  n ── 1  usuarios
 - Compuestos para las bandejas, con la igualdad primero y el orden después: tickets por estado y fecha (administrador), por agente, estado y fecha (agente), y por cliente y fecha (cliente). Con eso las consultas ordenadas no necesitan la etapa `SORT`.
 - Pagos por cliente y fecha (estado de cuenta) y por estado y fecha (pagos rechazados recientes).
 - Capacitaciones por estado y fecha de inicio (cronograma) y asistencias por cliente y estado.
-- Índice de texto en español sobre la base de conocimiento para buscar soluciones escribiendo el problema.
+- Índice de texto en español sobre la base de conocimiento para buscar soluciones escribiendo el problema. También lo usa el asistente con IA para escoger los artículos que le pasa al modelo.
+- Único en `recuperaciones_clave.token_hash`, para buscar el enlace sin recorrer la colección, y compuesto por usuario y fecha para limitar las solicitudes por hora.
+- TTL en `recuperaciones_clave.fecha_expiracion`: MongoDB borra solo los enlaces un día después de vencer.
 
 ## Usuarios de prueba
 

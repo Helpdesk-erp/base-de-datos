@@ -93,8 +93,9 @@ debeFallar("Ticket de PRODUCCION sin temperatura", () => db.tickets.insertOne({
   historial: [{ fecha: new Date(), estado: "sin_atender", usuario_id: "USR-006" }], fecha_creacion: new Date()
 }));
 debeFallar("Paquete que no existe (NOMINA)", () => db.tickets.updateOne({ _id: "TCK-0005" }, { $set: { paquete: "NOMINA" } }));
-debeFallar("Pasar a asignado sin agente", () => db.tickets.updateOne({ _id: "TCK-0005" }, { $set: { estado: "asignado" } }));
-debeFallar("Pasar a resuelto sin solución", () => db.tickets.updateOne({ _id: "TCK-0003" }, { $set: { estado: "resuelto" } }));
+// El $unset quita el agente o la solución que el ticket tenga si ya se atendió desde la aplicación
+debeFallar("Pasar a asignado sin agente", () => db.tickets.updateOne({ _id: "TCK-0005" }, { $set: { estado: "asignado" }, $unset: { agente_id: "" } }));
+debeFallar("Pasar a resuelto sin solución", () => db.tickets.updateOne({ _id: "TCK-0003" }, { $set: { estado: "resuelto" }, $unset: { solucion: "" } }));
 
 debeFallar("Ticket de PRODUCCION con temperatura escrita como texto", () => db.tickets.insertOne({
   _id: "TCK-9003", cliente_id: "CLI-002", reportado_por: "USR-006", paquete: "PRODUCCION", tipo: "incidente", prioridad: "alta",
@@ -133,5 +134,22 @@ debeFallar("Inscribir dos veces al mismo usuario", () => db.asistencias.insertOn
 debeFallar("Calificar sin haber asistido", () => db.asistencias.updateOne(
   { capacitacion_id: "CAP-002", usuario_id: "USR-006" }, { $set: { calificacion: 4 } }
 ));
+
+print("\n--- Recuperación de contraseña ---");
+// Un enlace válido de control, que se borra al final
+const hashControl = "a".repeat(64);
+const enlace = (cambios) => Object.assign({
+  usuario_id: "USR-005", token_hash: hashControl, fecha_creacion: new Date(),
+  fecha_expiracion: new Date(Date.now() + 30 * 60 * 1000), usado: false
+}, cambios);
+db.recuperaciones_clave.insertOne(enlace({}));
+debeFallar("Token guardado en claro, no como SHA-256", () => db.recuperaciones_clave.insertOne(
+  enlace({ token_hash: "MiTokenEnClaro123" })
+));
+debeFallar("Enlace usado sin fecha de uso", () => db.recuperaciones_clave.insertOne(
+  enlace({ token_hash: "b".repeat(64), usado: true })
+));
+debeFallar("Mismo token dos veces", () => db.recuperaciones_clave.insertOne(enlace({})));
+db.recuperaciones_clave.deleteOne({ token_hash: hashControl });
 
 print("\nCorrectas: " + correctas + "   Fallidas: " + fallidas + "\n");

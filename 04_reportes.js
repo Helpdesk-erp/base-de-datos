@@ -150,6 +150,53 @@ mostrar("Actividad reciente", db.tickets.aggregate([
 
 
 // =============================================================================
+// PARCIAL 2: una agregación por etapa, en el módulo del backend que la usa
+// Cada una tiene una sola etapa, como pide el punto uno del parcial.
+// =============================================================================
+
+// 9. $group (RF-37) - Recaudo por método de pago. pagos/PagoService.recaudoPorMetodo()
+//    Panel del auditor, tarjeta "Recaudo por método de pago"
+mostrar("$group: recaudo por método de pago", db.pagos.aggregate([
+  { $group: {
+      _id: "$metodo",
+      recaudado: { $sum: { $cond: [ { $eq: [ "$estado", "aprobado" ] }, "$valor", 0 ] } },
+      pagos: { $sum: 1 },
+      rechazados: { $sum: { $cond: [ { $eq: [ "$estado", "rechazado" ] }, 1, 0 ] } }
+  } }
+]));
+
+// 10. $project (RF-09) - Usuarios del sistema sin el hash de la contraseña.
+//     usuarios/UsuarioService.listarParaAdministrador(). Panel del administrador
+mostrar("$project: usuarios del sistema", db.usuarios.aggregate([
+  { $project: {
+      _id: 0, id: "$_id", usuario: 1, correo: 1, estado: 1, ultimo_acceso: 1,
+      rol: { $first: "$roles" },
+      vinculo: { $cond: [ { $ifNull: [ "$empleado_id", false ] }, "empleado", "cliente" ] },
+      vinculo_id: { $ifNull: [ "$empleado_id", "$cliente_id" ] }
+  } }
+]));
+
+// 11. $sort (RF-18) - Catálogo de paquetes del más caro al más barato.
+//     paquetes/PaqueteService.catalogoPorPrecio(). Panel del cliente
+mostrar("$sort: catálogo de paquetes", db.paquetes.aggregate([
+  { $sort: { precio_mensual: -1, nombre: 1 } }
+]));
+
+// 12. $match (RF-27) - Soluciones por confirmar de un cliente (tickets resueltos).
+//     tickets/TicketService.pendientesDeConfirmar(). Panel del cliente.
+//     Usa el índice tickets_por_cliente. Cambie CLI-004 por el cliente que quiera ver.
+mostrar("$match: soluciones por confirmar de CLI-004", db.tickets.aggregate([
+  { $match: { cliente_id: "CLI-004", estado: "resuelto" } }
+]));
+
+// 13. $lookup (RF-33) - Cada artículo de la base de conocimiento con su ticket de origen.
+//     conocimiento/ConocimientoService.articulosConTicket(). Panel del auditor
+mostrar("$lookup: trazabilidad de la base de conocimiento", db.base_conocimiento.aggregate([
+  { $lookup: { from: "tickets", localField: "ticket_id", foreignField: "_id", as: "ticket" } }
+]));
+
+
+// =============================================================================
 // EXPLAIN: comprobar que las consultas de los dashboards usan índices
 // En la salida, winningPlan debe mostrar IXSCAN con el nombre del índice y
 // totalDocsExamined debe ser igual (o cercano) a nReturned.
@@ -190,6 +237,14 @@ resumenExplain("búsqueda de texto",
 // Próximas capacitaciones (índice capacitaciones_proximas)
 resumenExplain("capacitaciones programadas",
   db.capacitaciones.find({ estado: "programada" }).sort({ fecha_inicio: 1 }).explain("executionStats"));
+
+// Historial completo de pagos de un cliente (índice pagos_por_cliente, sin etapa SORT)
+resumenExplain("pagos del cliente CLI-004",
+  db.pagos.find({ cliente_id: "CLI-004" }).sort({ fecha: -1 }).explain("executionStats"));
+
+// Enlace de recuperación de contraseña (índice único recuperacion_token_unico)
+resumenExplain("enlace de recuperación por su hash",
+  db.recuperaciones_clave.find({ token_hash: "a".repeat(64) }).explain("executionStats"));
 
 // Para ver la salida completa de cualquiera, quite resumenExplain, por ejemplo:
 //   db.tickets.find({ estado: "sin_atender" }).explain("executionStats")

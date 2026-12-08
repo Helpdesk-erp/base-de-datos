@@ -222,6 +222,31 @@ db.sesiones.find({ estado: "activa" })
 db.sesiones.deleteMany({ estado: { $in: ["cerrada", "expirada"] } })
 ```
 
+## Recuperación de contraseña
+
+El backend genera un token aleatorio, lo manda por correo y en la base guarda solo su SHA-256. En mongosh se puede simular con `crypto`:
+
+```js
+// Crear: el enlace que se envía por correo vence en 30 minutos
+const token = "token-de-prueba"
+const hash = crypto.createHash("sha256").update(token).digest("hex")
+db.recuperaciones_clave.insertOne({ usuario_id: "USR-004", token_hash: hash, fecha_creacion: new Date(), fecha_expiracion: new Date(Date.now() + 30 * 60 * 1000), usado: false })
+
+// Leer: ¿el enlace sirve? Debe existir, no estar usado y no haber vencido
+db.recuperaciones_clave.findOne({ token_hash: hash, usado: false, fecha_expiracion: { $gt: new Date() } })
+
+// Cuántos enlaces pidió la cuenta en la última hora (el backend permite 3)
+db.recuperaciones_clave.countDocuments({ usuario_id: "USR-004", fecha_creacion: { $gt: new Date(Date.now() - 60 * 60 * 1000) } })
+
+// Actualizar: marcarlo como usado. El filtro usado: false hace que un segundo intento no modifique nada
+db.recuperaciones_clave.updateOne({ token_hash: hash, usado: false }, { $set: { usado: true, fecha_uso: new Date() } })
+
+// Eliminar: no hace falta. El índice TTL recuperacion_vence borra cada enlace un día después de su fecha_expiracion
+db.recuperaciones_clave.getIndexes()
+```
+
+Si se intenta guardar el token en claro, o marcar un enlace como usado sin `fecha_uso`, el `$jsonSchema` lo rechaza.
+
 ---
 
 ## Tickets

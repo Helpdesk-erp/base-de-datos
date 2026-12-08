@@ -10,7 +10,7 @@ db = db.getSiblingDB("helpdesk_erp");
 
 // Vacía las colecciones para poder correr el script varias veces
 for (const nombre of ["roles", "paquetes", "empleados", "clientes", "usuarios", "sesiones", "tickets",
-  "base_conocimiento", "contadores", "pagos", "capacitaciones", "asistencias"]) {
+  "base_conocimiento", "contadores", "pagos", "capacitaciones", "asistencias", "recuperaciones_clave"]) {
   db.getCollection(nombre).deleteMany({});
 }
 

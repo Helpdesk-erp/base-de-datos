@@ -11,7 +11,7 @@ db = db.getSiblingDB("helpdesk_erp");
 // Borra las colecciones si ya existen (incluye las de la versión anterior)
 for (const nombre of ["roles", "paquetes", "empleados", "clientes", "usuarios", "sesiones",
   "tickets", "base_conocimiento", "contadores", "pagos", "capacitaciones", "asistencias",
-  "modulos", "membresias"]) {
+  "recuperaciones_clave", "modulos", "membresias"]) {
   db.getCollection(nombre).drop();
 }
 
@@ -647,6 +647,40 @@ db.createCollection("asistencias", {
 });
 
 
+// -----------------------------------------------------------------------------
+// 13. RECUPERACIONES_CLAVE  (ObjectId automático)
+//     Un documento por cada enlace de "¿Olvidó su contraseña?". El token en claro
+//     solo viaja en el correo; aquí se guarda su SHA-256, así que quien lea la
+//     base no puede usarlo. Un índice TTL borra los enlaces vencidos.
+//     La misma definición está en 05_recuperacion_clave.js, que la agrega a una
+//     base con datos sin borrar nada.
+// -----------------------------------------------------------------------------
+db.createCollection("recuperaciones_clave", {
+  validator: {
+    $jsonSchema: {
+      bsonType: "object",
+      required: ["usuario_id", "token_hash", "fecha_creacion", "fecha_expiracion", "usado"],
+      properties: {
+        usuario_id: { bsonType: "string", pattern: COD_USUARIO },
+        token_hash: { bsonType: "string", pattern: "^[0-9a-f]{64}$", description: "SHA-256 del token, en hexadecimal" },
+        fecha_creacion: { bsonType: "date" },
+        fecha_expiracion: { bsonType: "date" },
+        usado: { bsonType: "bool" },
+        fecha_uso: { bsonType: "date" },
+        ip: { bsonType: "string" }
+      },
+      // Un enlace usado debe decir cuándo se usó
+      anyOf: [
+        { properties: { usado: { enum: [false] } } },
+        { required: ["fecha_uso"] }
+      ]
+    }
+  },
+  validationLevel: "strict",
+  validationAction: "error"
+});
+
+
 // =============================================================================
 // ÍNDICES
 // =============================================================================
@@ -676,6 +710,13 @@ db.pagos.createIndex({ cliente_id: 1, fecha: -1 }, { name: "pagos_por_cliente" }
 db.pagos.createIndex({ estado: 1, fecha: -1 }, { name: "pagos_por_estado" });                                   // pagos rechazados recientes
 db.capacitaciones.createIndex({ estado: 1, fecha_inicio: 1 }, { name: "capacitaciones_proximas" });            // cronograma
 db.asistencias.createIndex({ cliente_id: 1, estado: 1 }, { name: "asistencias_por_cliente" });
+
+// Recuperación de contraseña: el token se busca por su hash, y se cuentan las
+// solicitudes recientes de cada usuario para limitar el envío de correos
+db.recuperaciones_clave.createIndex({ token_hash: 1 }, { unique: true, name: "recuperacion_token_unico" });
+db.recuperaciones_clave.createIndex({ usuario_id: 1, fecha_creacion: -1 }, { name: "recuperaciones_por_usuario" });
+// TTL: MongoDB borra cada enlace un día después de su fecha_expiracion
+db.recuperaciones_clave.createIndex({ fecha_expiracion: 1 }, { expireAfterSeconds: 86400, name: "recuperacion_vence" });
 
 // Búsqueda por texto en la base de conocimiento
 db.base_conocimiento.createIndex(
