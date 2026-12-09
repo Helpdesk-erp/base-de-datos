@@ -1,3 +1,4 @@
 load("01_esquema.js")
 load("02_datos_semilla.js")
+load("06_base_conocimiento.js")
 load("03_pruebas.js")

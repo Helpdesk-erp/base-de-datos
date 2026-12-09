@@ -11,6 +11,7 @@ Base de datos del sistema de soporte para el ERP/POS de "Sistemas Integrados S.A
 | `03_pruebas.js` | Intenta 31 inserciones y actualizaciones con errores para mostrar que MongoDB las rechaza. No deja datos nuevos. |
 | `04_reportes.js` | Los pipelines de agregación de los dashboards, las consultas del segundo parcial (`$group`, `$project`, `$sort`, `$match`, `$lookup`) y el `explain("executionStats")` de las consultas que usan índices. |
 | `05_recuperacion_clave.js` | Agrega la colección `recuperaciones_clave` a una base que ya tiene datos, sin borrar nada. En una base nueva no hace falta, porque `01_esquema.js` ya la crea. |
+| `06_base_conocimiento.js` | Agrega 40 casos resueltos (8 por paquete): cada uno es un ticket cerrado con su artículo en la base de conocimiento, que es lo que consultan el buscador y el asistente con IA. No borra nada y se puede correr varias veces. |
 | `GUIA_CRUD.md` | Comandos para crear, leer, actualizar y borrar en cada colección, listos para la sustentación. |
 | `atlas-credentials.env` | Usuario y contraseña de Atlas. No se sube al repositorio (está en `.gitignore`). |
 
@@ -52,11 +53,14 @@ Dentro de mongosh, en este orden:
 ```js
 load("01_esquema.js")
 load("02_datos_semilla.js")
+load("06_base_conocimiento.js")
 load("03_pruebas.js")
 load("04_reportes.js")
 ```
 
 `01_esquema.js` borra las colecciones y las crea de nuevo, así que cualquier dato insertado a mano se pierde. `03_pruebas.js` debe terminar con `Fallidas: 0`.
+
+`06_base_conocimiento.js` va justo después de la semilla porque sus tickets son de los clientes y agentes de prueba. Si se vuelve a correr `02_datos_semilla.js`, que vacía las colecciones, hay que correr `06` otra vez. En una base que ya está en uso (Atlas, por ejemplo) se puede correr solo: no borra nada, toma los códigos de `contadores` como el backend, salta los artículos que ya existen y mete todo en una transacción, así que si un documento no pasa la validación no queda nada a medias.
 
 Si la base ya estaba cargada desde antes de la recuperación de contraseña y no quiere perder los datos, corra solo `load("05_recuperacion_clave.js")`. Se puede correr varias veces.
 

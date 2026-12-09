@@ -6,7 +6,7 @@ Comandos listos para copiar en mongosh. Antes de empezar:
 use helpdesk_erp
 ```
 
-Los `_id` son códigos legibles (`CLI-001`, `EMP-001`, `USR-001`, `TCK-0001`, `KB-001`, `PAG-0001`, `CAP-001`), así que para buscar, actualizar o borrar basta con escribir el código. Al crear un documento nuevo hay que poner el siguiente código disponible. Con los datos de prueba, los siguientes libres son `CLI-005`, `EMP-005`, `USR-009`, `TCK-0007`, `KB-003`, `PAG-0021` y `CAP-005`.
+Los `_id` son códigos legibles (`CLI-001`, `EMP-001`, `USR-001`, `TCK-0001`, `KB-001`, `PAG-0001`, `CAP-001`), así que para buscar, actualizar o borrar basta con escribir el código. Al crear un documento nuevo hay que poner el siguiente código disponible. Con los datos de prueba y los casos de `06_base_conocimiento.js`, los siguientes libres son `CLI-005`, `EMP-005`, `USR-009`, `TCK-0047`, `KB-043`, `PAG-0021` y `CAP-005`. Los ejemplos de tickets usan `TCK-0049` porque en Atlas los tickets ya llegan a `TCK-0048`. La aplicación sigue creando registros, así que antes de insertar a mano revise en `contadores` el último número usado.
 
 El backend no adivina el código: lo saca de la colección `contadores`, que guarda el último número usado en cada colección. Para pedir el siguiente desde mongosh (y dejarlo reservado):
 
@@ -15,7 +15,7 @@ db.contadores.findOneAndUpdate({ _id: "clientes" }, { $inc: { secuencia: 1 } }, 
 // { _id: 'clientes', secuencia: 5 }  ->  el código nuevo es CLI-005
 ```
 
-Si los ejemplos de esta guía se insertan a mano con su código, los contadores quedan atrás. Para ponerlos al día, se vuelve a correr `02_datos_semilla.js` (que reinicia todos los datos) o se ajusta cada uno con `$set`, por ejemplo `db.contadores.updateOne({ _id: "clientes" }, { $set: { secuencia: 7 } })`.
+Si los ejemplos de esta guía se insertan a mano con su código, los contadores quedan atrás. Para ponerlos al día, se vuelve a correr `02_datos_semilla.js` y después `06_base_conocimiento.js` (eso reinicia todos los datos) o se ajusta cada uno con `$set`, por ejemplo `db.contadores.updateOne({ _id: "clientes" }, { $set: { secuencia: 7 } })`.
 
 ---
 
@@ -257,7 +257,7 @@ El campo `detalle` cambia según el paquete. Este es un ticket de Producción, q
 
 ```js
 db.tickets.insertOne({
-  _id: "TCK-0007",
+  _id: "TCK-0049",
   cliente_id: "CLI-002",
   reportado_por: "USR-006",
   paquete: "PRODUCCION",
@@ -288,7 +288,7 @@ La misma lista está en `paquetes.campos_ticket`, que es de donde la lee el form
 
 ```js
 db.tickets.updateOne(
-  { _id: "TCK-0007" },
+  { _id: "TCK-0049" },
   {
     $set: { estado: "asignado", agente_id: "USR-004", asignado_por: "USR-001", fecha_actualizacion: new Date() },
     $push: { historial: { fecha: new Date(), estado: "asignado", usuario_id: "USR-001", comentario: "Asignado a Karen Sanguino" } }
@@ -300,7 +300,7 @@ db.tickets.updateOne(
 
 ```js
 db.tickets.updateOne(
-  { _id: "TCK-0007" },
+  { _id: "TCK-0049" },
   {
     $set: { estado: "en_proceso", fecha_actualizacion: new Date() },
     $push: { historial: { fecha: new Date(), estado: "en_proceso", usuario_id: "USR-004" } }
@@ -308,7 +308,7 @@ db.tickets.updateOne(
 )
 
 db.tickets.updateOne(
-  { _id: "TCK-0007" },
+  { _id: "TCK-0049" },
   {
     $set: { estado: "resuelto", solucion: "Se configuró el puerto COM correcto de la balanza y se reinició el servicio.", fecha_actualizacion: new Date() },
     $push: { historial: { fecha: new Date(), estado: "resuelto", usuario_id: "USR-004", comentario: "Puerto COM corregido" } }
@@ -328,7 +328,7 @@ db.tickets.findOne({ _id: "TCK-0001" }, { estado: 1, agente_id: 1, historial: 1 
 ### Eliminar
 
 ```js
-db.tickets.deleteOne({ _id: "TCK-0007" })
+db.tickets.deleteOne({ _id: "TCK-0049" })
 ```
 
 ---
@@ -339,8 +339,8 @@ db.tickets.deleteOne({ _id: "TCK-0007" })
 
 ```js
 db.base_conocimiento.insertOne({
-  _id: "KB-003",
-  ticket_id: "TCK-0007",
+  _id: "KB-043",
+  ticket_id: "TCK-0049",
   cliente_id: "CLI-002",
   contacto: "Wilmer Alonso Picón Durán",
   paquete: "PRODUCCION",
@@ -371,8 +371,8 @@ db.base_conocimiento.find(
 ### Actualizar y eliminar
 
 ```js
-db.base_conocimiento.updateOne({ _id: "KB-003" }, { $push: { pasos: "Dejar el puerto fijo en la configuración de Windows" } })
-db.base_conocimiento.deleteOne({ _id: "KB-003" })
+db.base_conocimiento.updateOne({ _id: "KB-043" }, { $push: { pasos: "Dejar el puerto fijo en la configuración de Windows" } })
+db.base_conocimiento.deleteOne({ _id: "KB-043" })
 ```
 
 ---
